@@ -29,7 +29,6 @@ class AgentCore(private val context: Context) {
     private val graphifyRepo = GraphifyRepository(context)
     private val analysisEngine = AnalysisEngine(context)
     private val universalAdapter = UniversalAdapter(context)
-    private val screenReader = ScreenReader(context)
     private val visionModule = VisionModule.getInstance(context)
     private val taskRouter = TaskRouter(context)
     private val appAnalyzer = AppAnalyzer(context)
@@ -113,7 +112,7 @@ fun executeTask(cleanCommand: String) {
                 _state.value = AgentState.Running("reading screen...")
                 
                 val screenText = withContext(Dispatchers.IO) {
-                    screenReader.extractAllText()
+                    JarvisAccessibilityService.instance?.let { ScreenReader(it).extractAllText() } ?: ""
                 }
                 
                 _state.value = AgentState.Running("getting context...")
@@ -164,7 +163,7 @@ fun executeTask(cleanCommand: String) {
                         executeActions(actions)
                         
                         graphifyRepo.logTask(
-                            cleanCommand = cleanCommand,
+                            command = cleanCommand,
                             result = "success",
                             provider = universalAdapter.getProviderName(),
                             latencyMs = latency
@@ -191,6 +190,7 @@ fun executeTask(cleanCommand: String) {
                 graphifyRepo.logTask(cleanCommand, "failed: ${e.message}", "", 0)
             }
         }
+    }
     }
 
     suspend fun testConnection(): Result<Long> {
