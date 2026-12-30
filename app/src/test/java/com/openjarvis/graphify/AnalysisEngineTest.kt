@@ -26,7 +26,7 @@ class AnalysisEngineTest {
 
     @Test
     fun `3 identical sequences should create PatternNode with confidence > 0`() = runTest(Dispatchers.IO) {
-        val context = context
+        val context = this.context
         val engine = AnalysisEngine(context)
         val repo = GraphifyRepository(context)
 
