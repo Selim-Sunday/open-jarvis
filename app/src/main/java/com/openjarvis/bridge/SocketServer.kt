@@ -199,7 +199,7 @@ class SocketServer(
                         cancel()
                     }
                     is AgentState.Error -> {
-                        writer.println("""{"requestId":"$requestId","status":"error","result":"${escapeJson(state.message)}""")
+                        writer.println("""{"requestId":"$requestId","status":"error","result":"${escapeJson(state.message)}"}""")
                         writer.flush()
                         cancel()
                     }

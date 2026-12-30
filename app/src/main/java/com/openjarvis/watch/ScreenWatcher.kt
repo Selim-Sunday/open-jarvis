@@ -7,7 +7,6 @@ import android.content.BroadcastReceiver
 import android.os.BatteryManager
 import android.os.PowerManager
 import com.openjarvis.accessibility.JarvisAccessibilityService
-import com.openjarvis.accessibility.ScreenReader
 import com.openjarvis.graphify.GraphifyRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +22,6 @@ class ScreenWatcher(private val context: Context, private val agentCore: com.ope
     val state: StateFlow<WatcherState> = _state
     
     private val rules = mutableListOf<WatchRule>()
-    private val screenReader = ScreenReader(context)
     private val graphifyRepo = GraphifyRepository(context)
     private val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     
@@ -39,7 +37,7 @@ class ScreenWatcher(private val context: Context, private val agentCore: com.ope
         watcherJob = scope.launch {
             _state.value = WatcherState.Active
             
-            while (isActive && isActive) {
+            while (isActive) {
                 if (!isScreenOn()) {
                     delay(2000)
                     continue
@@ -87,7 +85,7 @@ class ScreenWatcher(private val context: Context, private val agentCore: com.ope
                 
                 if (triggered) {
                     executeAction(rule.action, screenText)
-                    rule.lastTriggered = now
+                    rules[rules.indexOfFirst { it.id == rule.id }] = rule.copy(lastTriggered = now)
                 }
             }
         } catch (e: Exception) {
@@ -116,20 +114,21 @@ class ScreenWatcher(private val context: Context, private val agentCore: com.ope
     
     private fun getCurrentScreenText(): String {
         return try {
-            screenReader.extractAllText()
+            val service = JarvisAccessibilityService.instance ?: return ""
+            com.openjarvis.accessibility.ScreenReader(service).extractAllText()
         } catch (e: Exception) {
             ""
         }
     }
     
     private fun getCurrentPackage(): String {
+        val root = JarvisAccessibilityService.instance?.rootInActiveWindow ?: return "unknown"
         return try {
-            val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            val runningTasks = context.getSystemService(Context.ACTIVITY_SERVICE)
-                .javaClass.getMethod("getRunningTasks", Int::class.javaPrimitiveType)
-            "unknown"
+            root.packageName?.toString() ?: "unknown"
         } catch (e: Exception) {
             "unknown"
+        } finally {
+            root.recycle()
         }
     }
     
@@ -143,7 +142,7 @@ class ScreenWatcher(private val context: Context, private val agentCore: com.ope
     
     private fun isScreenOn(): Boolean {
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        return powerManager.isScreenOn
+        return powerManager.isInteractive
     }
     
     private fun showNotification(title: String, body: String) {
