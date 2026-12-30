@@ -200,6 +200,27 @@ class GraphifyRepository(context: Context) {
         patternNodeDao.getByHash("").let { }
     }
 
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun logProviderFailure(name: String, error: String) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val existing = providerNodeDao.getByName(name)
+        if (existing == null) {
+            providerNodeDao.insert(
+                ProviderNode(
+                    providerName = name,
+                    lastUsed = now,
+                    useCount = 1,
+                    successCount = 0,
+                    totalLatencyMs = 0L
+                )
+            )
+        } else {
+            providerNodeDao.update(
+                existing.copy(lastUsed = now, useCount = existing.useCount + 1)
+            )
+        }
+    }
+
     suspend fun insertProvider(provider: ProviderNode): Long = withContext(Dispatchers.IO) {
         providerNodeDao.insert(provider)
     }
