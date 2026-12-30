@@ -1,6 +1,7 @@
 package com.openjarvis.agent
 
 import android.content.Context
+import com.openjarvis.accessibility.JarvisAccessibilityService
 import com.openjarvis.accessibility.ScreenReader
 import com.openjarvis.graphify.GraphifyRepository
 import com.openjarvis.llm.UniversalAdapter
@@ -8,7 +9,6 @@ import kotlinx.coroutines.delay
 
 class SelfHealingExecutor(private val context: Context) {
     
-    private val screenReader = ScreenReader(context)
     private val graphifyRepo = GraphifyRepository(context)
     private val llm = UniversalAdapter(context)
     
@@ -23,13 +23,13 @@ class SelfHealingExecutor(private val context: Context) {
         
         val result = tryExecuteAction(action, context)
         
-        if (result.success) return result
+        if (result is ActionResult.Success) return result
         
         if (attempt >= maxAttempts) {
             return ActionResult.Failed("Could not complete after $maxAttempts attempts")
         }
         
-        val currentScreen = screenReader.extractAllText()
+        val currentScreen = JarvisAccessibilityService.instance?.let { ScreenReader(it).extractAllText() } ?: ""
         
         val healingPrompt = buildHealingPrompt(action, context, currentScreen, attempt)
         
@@ -88,7 +88,7 @@ class SelfHealingExecutor(private val context: Context) {
         attempt: Int
     ): Pair<String, String> {
         val system = """
-Action failed: ${action.description ?: action.action}
+Action failed: ${action.label ?: action.text ?: action.action}
 Expected to see: ${context.expectedState ?: "task completion"}
 Current screen shows: ${currentScreen.take(500)}
 Attempt: $attempt/$maxAttempts
