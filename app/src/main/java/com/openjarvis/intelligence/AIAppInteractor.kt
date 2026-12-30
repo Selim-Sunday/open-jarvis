@@ -3,6 +3,7 @@ package com.openjarvis.intelligence
 import android.content.Context
 import com.openjarvis.accessibility.JarvisAccessibilityService
 import com.openjarvis.accessibility.ScreenReader
+import kotlinx.coroutines.delay
 
 class AIAppInteractor(private val context: Context) {
     
@@ -52,10 +53,10 @@ class AIAppInteractor(private val context: Context) {
     fun extractResponse(meta: AIAppMeta): String {
         when (meta.responseExtraction) {
             ResponseExtraction.SCREEN_TEXT -> {
-                return screenReader.extractAllText()
+                return readScreenText()
             }
             ResponseExtraction.OCR_REQUIRED -> {
-                return screenReader.extractAllText()
+                return readScreenText()
             }
             ResponseExtraction.COPY_BUTTON -> {
                 return tryCopyFromUI()
@@ -79,10 +80,10 @@ class AIAppInteractor(private val context: Context) {
     fun getWorkingMemory(): TaskWorkingMemory = workingMemory
     
     private fun tryCopyFromUI(): String {
-        return screenReader.extractAllText()
+        return readScreenText()
     }
     
     private fun tryShareFromUI(): String {
-        return screenReader.extractAllText()
+        return readScreenText()
     }
 }

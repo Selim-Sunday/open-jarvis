@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.lifecycleScope
 import com.openjarvis.ui.theme.VoidColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -50,6 +49,7 @@ class OnboardingActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(onComplete: () -> Unit) {
+    val coroutineScope = rememberCoroutineScope()
     var currentScreen by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     
@@ -360,7 +360,7 @@ private fun TryItScreen(onBack: () -> Unit, onSuccess: () -> Unit) {
         Button(
             onClick = {
                 isRunning = true
-                lifecycleScope.launch {
+                coroutineScope.launch {
                     delay(2000)
                     isRunning = false
                     onSuccess()
