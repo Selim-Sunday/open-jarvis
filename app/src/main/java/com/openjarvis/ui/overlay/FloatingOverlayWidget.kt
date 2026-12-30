@@ -119,7 +119,7 @@ fun FloatingOverlayWidget(
                     ) + fadeOut(animationSpec = tween(150))
                 )
             }
-        }
+        },
         label = "overlay_expand"
     ) { expanded ->
         if (expanded) {
