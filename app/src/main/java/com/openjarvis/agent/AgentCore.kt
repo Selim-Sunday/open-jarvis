@@ -269,7 +269,7 @@ fun executeTask(cleanCommand: String) {
                 }
                 Action.EXTRACT_TEXT -> {
                     val outputKey = action.outputKey ?: "page_text"
-                    val text = screenReader.extractAllText()
+                    val text = JarvisAccessibilityService.instance?.let { ScreenReader(it).extractAllText() } ?: ""
                     workingMemory.set(outputKey, text)
                 }
                 Action.ERROR -> {
@@ -301,5 +301,4 @@ fun executeTask(cleanCommand: String) {
         
         return null
     }
-}
 }
