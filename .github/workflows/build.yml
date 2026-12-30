@@ -39,6 +39,17 @@ jobs:
         continue-on-error: true
         run: gradle testDebugUnitTest --stacktrace
 
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-jarvis-unit-test-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload APK artifact
         if: success()
         uses: actions/upload-artifact@v4
