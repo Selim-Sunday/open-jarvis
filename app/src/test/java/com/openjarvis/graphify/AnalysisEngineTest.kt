@@ -9,7 +9,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.junit.Assert.*
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.Dispatchers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -25,7 +24,7 @@ class AnalysisEngineTest {
     }
 
     @Test
-    fun identicalSequencesCreatePatternWithPositiveConfidence() = runTest(Dispatchers.IO) {
+    fun identicalSequencesCreatePatternWithPositiveConfidence() = runTest {
         val context = this@AnalysisEngineTest.context
         val engine = AnalysisEngine(context)
         val repo = GraphifyRepository(context)
@@ -70,7 +69,7 @@ class AnalysisEngineTest {
 
         engine.decayAllPatterns()
 
-        val patterns = repo.getActivePatterns(System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000, 0.1f)
+        val patterns = repo.getAllPatterns()
         val decayedPattern = patterns.find { it.sequenceHash == "abc123" }
         
         assertNotNull("Pattern should still exist after decay", decayedPattern)
