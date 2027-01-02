@@ -167,7 +167,35 @@ class GraphifyRepository(context: Context) {
     }
 
     suspend fun findContactByName(name: String): ContactNode? = withContext(Dispatchers.IO) {
-        contactNodeDao.findByNameOrPhone(name.lowercase(), "%${name}%")
+        val normalized = name.trim().lowercase()
+        if (normalized.isEmpty()) return@withContext null
+
+        val directMatch = contactNodeDao.findByNameOrPhone(normalized, "%$normalized%")
+        if (directMatch != null) return@withContext directMatch
+
+        contactNodeDao.getRecentContacts(1000)
+            .asSequence()
+            .map { contact -> contact to levenshteinDistance(normalized, contact.name.trim().lowercase()) }
+            .filter { (_, distance) -> distance <= 2 }
+            .minByOrNull { (_, distance) -> distance }
+            ?.first
+    }
+
+    private fun levenshteinDistance(first: String, second: String): Int {
+        if (first == second) return 0
+        if (first.isEmpty()) return second.length
+        if (second.isEmpty()) return first.length
+        var previous = IntArray(second.length + 1) { it }
+        for (i in first.indices) {
+            val current = IntArray(second.length + 1)
+            current[0] = i + 1
+            for (j in second.indices) {
+                val cost = if (first[i] == second[j]) 0 else 1
+                current[j + 1] = minOf(current[j] + 1, previous[j + 1] + 1, previous[j] + cost)
+            }
+            previous = current
+        }
+        return previous[second.length]
     }
 
     suspend fun incrementContact(id: Long) = withContext(Dispatchers.IO) {
@@ -197,7 +225,7 @@ class GraphifyRepository(context: Context) {
         }
 
     suspend fun updatePatternTimeMask(id: Long, timeMask: Int) = withContext(Dispatchers.IO) {
-        patternNodeDao.getByHash("").let { }
+        patternNodeDao.updateTimeMask(id, timeMask)
     }
 
     @Suppress("UNUSED_PARAMETER")
