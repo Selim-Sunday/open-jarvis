@@ -36,7 +36,6 @@ jobs:
         run: gradle assembleDebug --stacktrace
 
       - name: Run unit tests
-        continue-on-error: true
         run: gradle testDebugUnitTest --stacktrace
 
       - name: Upload unit test reports
