@@ -7,6 +7,10 @@ import com.openjarvis.agent.AgentCore
 import com.openjarvis.agent.AgentState
 import com.openjarvis.graphify.GraphifyRepository
 import kotlinx.coroutines.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.coroutines.flow.collectLatest
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -46,9 +50,33 @@ class SocketServer(
     }
     
     companion object {
-        private const val SOCKET_NAME = "jarvis.port"
+        const val SOCKET_NAME = "jarvis.port"
         private const val MAX_COMMAND_LENGTH = 2000
         private const val MAX_REQUESTS_PER_SECOND = 10
+
+        internal fun parseRequest(line: String): Pair<String, String>? {
+            return try {
+                val json = Json.parseToJsonElement(line).jsonObject
+                val cmd = json["cmd"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val requestId = json["requestId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                if (cmd.isBlank()) null else Pair(requestId, cmd)
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        internal fun createErrorResponse(requestId: String, error: String): String {
+            return """{"requestId":"$requestId","status":"error","result":"$error"}"""
+        }
+
+        internal fun escapeJson(s: String): String {
+            return s
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t")
+        }
     }
     
     fun start() {
@@ -199,7 +227,7 @@ class SocketServer(
                         cancel()
                     }
                     is AgentState.Error -> {
-                        writer.println("""{"requestId":"$requestId","status":"error","result":"${escapeJson(state.message)}""")
+                        writer.println("""{"requestId":"$requestId","status":"error","result":"${escapeJson(state.message)}"}""")
                         writer.flush()
                         cancel()
                     }
@@ -213,33 +241,6 @@ class SocketServer(
         job.join()
     }
 
-    private fun parseRequest(line: String): Pair<String, String>? {
-        return try {
-            val json = org.json.JSONObject(line)
-            val cmd = json.optString("cmd", "")
-            val requestId = json.optString("requestId", "")
-            
-            if (cmd.isBlank()) null
-            else Pair(requestId, cmd)
-        } catch (e: Exception) {
-            null
-        }
-    }
 
-    internal fun createErrorResponse(requestId: String, error: String): String {
-        return """{"requestId":"$requestId","status":"error","result":"$error"}"""
-    }
 
-    internal fun escapeJson(s: String): String {
-        return s
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r")
-            .replace("\t", "\\t")
-    }
-
-    companion object {
-        const val SOCKET_NAME = "jarvis.port"
-    }
 }

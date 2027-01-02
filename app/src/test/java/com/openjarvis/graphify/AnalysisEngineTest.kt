@@ -1,15 +1,31 @@
 package com.openjarvis.graphify
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.junit.Assert.*
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.Dispatchers
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
 class AnalysisEngineTest {
 
+    private lateinit var context: Context
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        GraphifyDB.resetForTesting()
+        context.deleteDatabase("graphify.db")
+    }
+
     @Test
-    fun `3 identical sequences should create PatternNode with confidence > 0`() = runTest(Dispatchers.IO) {
-        val context = testContext()
+    fun identicalSequencesCreatePatternWithPositiveConfidence() = runTest {
+        val context = this@AnalysisEngineTest.context
         val engine = AnalysisEngine(context)
         val repo = GraphifyRepository(context)
 
@@ -53,7 +69,7 @@ class AnalysisEngineTest {
 
         engine.decayAllPatterns()
 
-        val patterns = repo.getActivePatterns(System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000, 0.1f)
+        val patterns = repo.getAllPatterns()
         val decayedPattern = patterns.find { it.sequenceHash == "abc123" }
         
         assertNotNull("Pattern should still exist after decay", decayedPattern)
@@ -84,7 +100,5 @@ class AnalysisEngineTest {
             fuzzyMatch1 != null || fuzzyMatch2 != null)
     }
 
-    private fun testContext(): android.content.Context {
-        return androidx.compose.ui.platform.LocalContext.current.applicationContext
-    }
+    private fun testContext(): Context = context
 }

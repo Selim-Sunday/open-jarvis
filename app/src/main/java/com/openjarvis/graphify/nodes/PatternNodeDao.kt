@@ -30,4 +30,7 @@ interface PatternNodeDao {
     
     @Query("SELECT * FROM pattern_nodes WHERE id = :id")
     suspend fun getById(id: Long): PatternNode?
+
+    @Query("UPDATE pattern_nodes SET timeOfDayMask = :timeMask WHERE id = :id")
+    suspend fun updateTimeMask(id: Long, timeMask: Int)
 }

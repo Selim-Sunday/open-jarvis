@@ -1,134 +1,96 @@
 package com.openjarvis.vision
 
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
 import android.media.projection.MediaProjection
-import android.media.projection.MediaProjectionManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.DisplayMetrics
 import android.view.WindowManager
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
-import kotlin.coroutines.resume
 
 class ScreenshotCapture(private val context: Context) {
-
     private var mediaProjection: MediaProjection? = null
+    private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var handlerThread: HandlerThread? = null
     private var handler: Handler? = null
     private var isCapturing = false
 
-    fun startCapture(): Boolean {
-        val projectionManager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val intents = mutableListOf<Intent>()
-        
-        for (activity in getActivities()) {
-            val intent = projectionManager.createScreenCaptureIntent()
-            intents.add(intent)
-        }
-        
-        return intents.isNotEmpty()
-    }
+    // The activity requests screen-capture consent and passes the resulting MediaProjection to initialize().
+    fun startCapture(): Boolean = isCapturing
 
     fun initialize(projection: MediaProjection): Bitmap? {
         release()
-
         val windowManager = context.getSystemService(WindowManager::class.java)
-        val display = windowManager.defaultDisplay
         val metrics = DisplayMetrics()
-        display.getRealMetrics(metrics)
-
-        val width = metrics.widthPixels
-        val height = metrics.heightPixels
-        val density = metrics.densityDpi
+        @Suppress("DEPRECATION")
+        windowManager.defaultDisplay.getRealMetrics(metrics)
 
         handlerThread = HandlerThread("ScreenshotThread").apply { start() }
         handler = Handler(handlerThread!!.looper)
-
-        imageReader = ImageReader.newInstance(
-            width,
-            height,
-            PixelFormat.RGBA_8888,
-            2
+        val reader = ImageReader.newInstance(
+            metrics.widthPixels, metrics.heightPixels, PixelFormat.RGBA_8888, 2
         )
-
+        imageReader = reader
         mediaProjection = projection
-        isCapturing = true
-
+        virtualDisplay = projection.createVirtualDisplay(
+            "OpenJarvis-Screenshot",
+            metrics.widthPixels,
+            metrics.heightPixels,
+            metrics.densityDpi,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            reader.surface,
+            null,
+            handler
+        )
+        isCapturing = virtualDisplay != null
         return null
     }
 
     fun capture(): Bitmap? {
-        if (!isCapturing || imageReader == null) return null
-
-        val surface = imageReader?.surface ?: return null
-        
-        try {
-            mediaProjection?.createVirtualDisplay(
-                "Screenshot",
-                surface.width,
-                surface.height,
-                surface.allocation,
-                surface.allocation,
-                surface,
-                null,
-                handler
-            )
-
-            val image = imageReader?.acquireLatestImage()
-            return image?.let { img ->
-                val planes = img.planes
-                val buffer: ByteBuffer = planes[0].buffer
-                val pixelStride = planes[0].pixelStride
-                val rowStride = planes[0].rowStride
-                val rowPadding = rowStride - pixelStride * img.width
-
-                val bitmap = Bitmap.createBitmap(
-                    img.width + rowPadding / pixelStride,
-                    img.height,
-                    Bitmap.Config.ARGB_8888
-                )
-                bitmap.copyPixelsFromBuffer(buffer)
-                img.close()
-
-                if (rowPadding > 0) {
-                    Bitmap.createBitmap(bitmap, 0, 0, img.width, img.height)
-                } else {
-                    bitmap
-                }
-            }
+        if (!isCapturing) return null
+        val image = imageReader?.acquireLatestImage() ?: return null
+        return try {
+            val plane = image.planes.firstOrNull() ?: return null
+            val buffer: ByteBuffer = plane.buffer
+            val pixelStride = plane.pixelStride
+            val rowStride = plane.rowStride
+            if (pixelStride <= 0) return null
+            val rowPadding = rowStride - pixelStride * image.width
+            val paddedWidth = image.width + rowPadding / pixelStride
+            val paddedBitmap = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+            paddedBitmap.copyPixelsFromBuffer(buffer)
+            if (paddedWidth != image.width) {
+                Bitmap.createBitmap(paddedBitmap, 0, 0, image.width, image.height)
+            } else paddedBitmap
         } catch (e: Exception) {
             e.printStackTrace()
-            return null
+            null
+        } finally {
+            image.close()
         }
     }
 
     fun release() {
         isCapturing = false
-        mediaProjection?.stop()
-        mediaProjection = null
+        virtualDisplay?.release()
+        virtualDisplay = null
         imageReader?.close()
         imageReader = null
+        mediaProjection?.stop()
+        mediaProjection = null
         handlerThread?.quitSafely()
         handlerThread = null
         handler = null
     }
 
-    private fun getActivities(): List<Activity> {
-        return listOf()
-    }
-
     companion object {
-        @Volatile
-        private var instance: ScreenshotCapture? = null
-
+        @Volatile private var instance: ScreenshotCapture? = null
         fun getInstance(context: Context): ScreenshotCapture {
             return instance ?: synchronized(this) {
                 instance ?: ScreenshotCapture(context.applicationContext).also { instance = it }
